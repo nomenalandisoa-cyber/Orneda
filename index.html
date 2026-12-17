@@ -6,6 +6,8 @@
   <title>Orneda Beauty — Cosmétiques &amp; Soins en Algérie</title>
   <!-- Chargement de Tailwind CSS pour un design responsive et soigné -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SDK Officiel Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Police Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -29,7 +31,7 @@
 </head>
 <body class="min-h-screen flex flex-col selection:bg-[#d8a48f] selection:text-white">
 
-  <!-- Notification Toast (remplace alert()) -->
+  <!-- Notification Toast -->
   <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-[#2c2523] text-white px-4 py-3 rounded-2xl shadow-xl text-sm font-medium transition-all duration-300"></div>
 
   <!-- Barre supérieure d'information avec contact rapide -->
@@ -151,7 +153,9 @@
       </div>
 
       <!-- Grille des produits -->
-      <div id="product-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"></div>
+      <div id="product-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        <div class="col-span-full text-center py-12 text-sm text-[#786d68]">Chargement du catalogue...</div>
+      </div>
     </section>
 
     <!-- Section Engagements & Livraison -->
@@ -172,7 +176,7 @@
       </div>
     </section>
 
-    <!-- Section Contact & Coordonnées bien visibles pour les clients -->
+    <!-- Section Contact & Coordonnées -->
     <section id="contact" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <div class="bg-white rounded-3xl p-6 sm:p-8 border border-[#e6ddd5] shadow-sm">
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6 border-b border-[#e6ddd5] pb-5">
@@ -211,14 +215,18 @@
     </section>
   </div>
 
-  <!-- VUE ESPACE ADMINISTRATEUR -->
+  <!-- VUE ESPACE ADMINISTRATEUR CONNECTÉ À SUPABASE -->
   <div id="admin-view" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-5 border-b border-[#e6ddd5]">
       <div>
-        <span class="text-xs uppercase tracking-[0.2em] text-[#9c604b] font-semibold">Espace Gestion • Orneda Beauty</span>
+        <span class="text-xs uppercase tracking-[0.2em] text-[#9c604b] font-semibold">Espace Gestion Supabase • Orneda Beauty</span>
         <h1 class="text-2xl sm:text-3xl font-semibold text-[#2c2523] mt-1">Tableau de bord Administrateur</h1>
+        <p class="text-xs text-[#786d68] mt-1">Connecté en tant que : <span id="admin-user-email" class="font-semibold text-[#2c2523]"></span></p>
       </div>
-      <div class="flex items-center gap-2.5">
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <button type="button" onclick="fetchProductsFromSupabase()" class="px-4 py-2.5 rounded-xl bg-white border border-[#dfd3c7] hover:bg-[#f3ece5] text-xs font-semibold text-[#2c2523] transition">
+          Actualiser Supabase
+        </button>
         <button type="button" onclick="logoutAdmin()" class="px-4 py-2.5 rounded-xl bg-white border border-[#dfd3c7] hover:bg-[#f3ece5] text-xs font-semibold text-[#2c2523] transition">
           Verrouiller Admin
         </button>
@@ -226,6 +234,11 @@
           Retour à la boutique
         </button>
       </div>
+    </div>
+
+    <!-- Bandeau d'état Supabase -->
+    <div id="supabase-status-banner" class="mb-6 p-4 rounded-2xl bg-[#e7f3ea] border border-[#cde5d3] text-xs sm:text-sm text-[#245832]">
+      <strong>Connecté à Supabase :</strong> vos ajouts de produits, images (bucket <code>product-image</code>), modifications et suppressions sont synchronisés en direct avec votre boutique en ligne.
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -238,14 +251,18 @@
             <input type="text" id="new-prod-name" required placeholder="Ex: Gel Douche Dermomed 1000ml" class="w-full px-3.5 py-2.5 rounded-xl bg-[#faf7f4] border border-[#dfd3c7] focus:outline-none focus:border-[#b97a63]" />
           </div>
 
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-3 gap-2.5">
             <div>
               <label class="block text-xs font-semibold text-[#5c514d] mb-1">Prix (DA) *</label>
               <input type="number" id="new-prod-price" required min="100" step="50" placeholder="950" class="w-full px-3.5 py-2.5 rounded-xl bg-[#faf7f4] border border-[#dfd3c7] focus:outline-none focus:border-[#b97a63]" />
             </div>
             <div>
+              <label class="block text-xs font-semibold text-[#5c514d] mb-1">Stock *</label>
+              <input type="number" id="new-prod-stock" required min="0" value="10" class="w-full px-3.5 py-2.5 rounded-xl bg-[#faf7f4] border border-[#dfd3c7] focus:outline-none focus:border-[#b97a63]" />
+            </div>
+            <div>
               <label class="block text-xs font-semibold text-[#5c514d] mb-1">Catégorie</label>
-              <select id="new-prod-category" class="w-full px-3.5 py-2.5 rounded-xl bg-[#faf7f4] border border-[#dfd3c7] focus:outline-none focus:border-[#b97a63]">
+              <select id="new-prod-category" class="w-full px-2.5 py-2.5 rounded-xl bg-[#faf7f4] border border-[#dfd3c7] focus:outline-none focus:border-[#b97a63]">
                 <option value="cheveux">Cheveux</option>
                 <option value="corps">Corps &amp; Bain</option>
                 <option value="soins">Soins</option>
@@ -267,23 +284,26 @@
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-[#5c514d] mb-1">Image (chemin local, URL ou fichier)</label>
-            <input type="text" id="new-prod-image-url" placeholder="images/mon-produit.jpg ou https://..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#faf7f4] border border-[#dfd3c7] focus:outline-none focus:border-[#b97a63] mb-2" />
-            <input type="file" id="new-prod-image-file" accept="image/*" onchange="previewAdminImage(event)" class="w-full text-xs text-[#665b56]" />
+            <label class="block text-xs font-semibold text-[#5c514d] mb-1">Image (fichier JPEG/PNG/WebP max 5 Mo ou URL Supabase)</label>
+            <input type="file" id="new-prod-image-file" accept="image/jpeg,image/png,image/webp" onchange="previewAdminImage(event)" class="w-full text-xs text-[#665b56] mb-2" />
+            <input type="text" id="new-prod-image-url" placeholder="Ou collez une URL d'image Supabase (https://...)" class="w-full px-3.5 py-2.5 rounded-xl bg-[#faf7f4] border border-[#dfd3c7] focus:outline-none focus:border-[#b97a63]" />
             <img id="admin-image-preview" src="" alt="Aperçu" class="hidden mt-2 w-24 h-24 object-cover rounded-xl border border-[#e6ddd5]" />
           </div>
 
-          <button type="submit" class="w-full py-3 rounded-xl bg-[#b97a63] hover:bg-[#a36650] text-white font-semibold transition">
-            Ajouter au catalogue
+          <button type="submit" id="btn-submit-new-product" class="w-full py-3 rounded-xl bg-[#b97a63] hover:bg-[#a36650] text-white font-semibold transition">
+            Ajouter au catalogue Supabase
           </button>
         </form>
       </div>
 
-      <!-- Colonne droite : Produits + Commandes + Précommandes -->
+      <!-- Colonne droite : Produits Supabase + Commandes + Précommandes -->
       <div class="lg:col-span-7 space-y-6">
-        <!-- Liste des produits -->
+        <!-- Liste des produits Supabase -->
         <div class="bg-white rounded-3xl p-6 border border-[#e6ddd5] shadow-sm">
-          <h2 class="text-lg font-semibold text-[#2c2523] mb-4">Produits actifs, descriptions &amp; suppression</h2>
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-semibold text-[#2c2523]">Produits en ligne (Supabase)</h2>
+            <span id="admin-prod-count" class="text-xs font-semibold text-[#9c604b]">0 produit(s)</span>
+          </div>
           <div id="admin-products-list" class="space-y-3"></div>
         </div>
 
@@ -291,12 +311,12 @@
         <div class="bg-white rounded-3xl p-6 border border-[#e6ddd5] shadow-sm">
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-semibold text-[#2c2523]">Commandes clients (COD)</h2>
-            <span class="text-xs text-[#786d68]">Marquez « Livrée » ou supprimez les commandes terminées</span>
+            <span class="text-xs text-[#786d68]">Suivi &amp; confirmation WhatsApp</span>
           </div>
           <div id="admin-orders-list" class="space-y-3"></div>
         </div>
 
-        <!-- Précommandes / Alertes stock -->
+        <!-- Précommandes -->
         <div class="bg-white rounded-3xl p-6 border border-[#e6ddd5] shadow-sm">
           <h2 class="text-lg font-semibold text-[#2c2523] mb-4">Demandes de précommande</h2>
           <div id="admin-preorders-list" class="space-y-2.5"></div>
@@ -445,49 +465,83 @@
     </div>
   </div>
 
-  <!-- Modale Mot de passe Admin -->
+  <!-- Modale Connexion Admin (Supabase Auth : E-mail + Mot de passe) -->
   <div id="admin-login-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
     <div onclick="closeAdminLoginModal()" class="absolute inset-0 bg-black/45 backdrop-blur-xs"></div>
     <div class="relative bg-white rounded-3xl max-w-sm w-full p-6 border border-[#e6ddd5] shadow-2xl">
       <div class="flex items-center justify-between mb-4">
-        <h3 class="text-lg font-semibold text-[#2c2523]">Accès Administrateur</h3>
+        <h3 class="text-lg font-semibold text-[#2c2523]">Connexion Administrateur</h3>
         <button type="button" onclick="closeAdminLoginModal()" class="w-8 h-8 rounded-xl bg-[#faf7f4] text-[#2c2523] font-bold">✕</button>
       </div>
-      <p class="text-xs text-[#786d68] mb-4">Entrez votre mot de passe pour gérer les produits, les descriptions et les commandes.</p>
+      <p class="text-xs text-[#786d68] mb-4">Connectez-vous avec votre compte administrateur Supabase pour gérer les produits et photos.</p>
       <form onsubmit="submitAdminLogin(event)" class="space-y-3 text-sm">
-        <input type="password" id="admin-password-input" required placeholder="Mot de passe Admin" class="w-full px-3.5 py-2.5 rounded-xl bg-[#faf7f4] border border-[#dfd3c7] focus:outline-none focus:border-[#b97a63]" />
-        <p id="admin-login-error" class="hidden text-xs text-red-600 font-medium">Mot de passe incorrect.</p>
-        <button type="submit" class="w-full py-3 rounded-xl bg-[#2c2523] hover:bg-[#443936] text-white font-semibold transition">
-          Ouvrir l'espace Admin
+        <div>
+          <label class="block text-xs font-semibold text-[#5c514d] mb-1">Adresse e-mail *</label>
+          <input type="email" id="admin-email-input" required placeholder="votre-email@gmail.com" class="w-full px-3.5 py-2.5 rounded-xl bg-[#faf7f4] border border-[#dfd3c7] focus:outline-none focus:border-[#b97a63]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-[#5c514d] mb-1">Mot de passe *</label>
+          <input type="password" id="admin-password-input" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-[#faf7f4] border border-[#dfd3c7] focus:outline-none focus:border-[#b97a63]" />
+        </div>
+        <p id="admin-login-error" class="hidden text-xs text-red-600 font-medium"></p>
+        <button type="submit" id="btn-admin-login-submit" class="w-full py-3 rounded-xl bg-[#2c2523] hover:bg-[#443936] text-white font-semibold transition">
+          Se connecter à Supabase
         </button>
       </form>
     </div>
   </div>
 
-  <!-- Modale Modification Description / Prix Produit -->
+  <!-- Modale Modification Produit & Photo (Supabase) -->
   <div id="edit-product-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
     <div onclick="closeEditProductModal()" class="absolute inset-0 bg-black/45 backdrop-blur-xs"></div>
-    <div class="relative bg-white rounded-3xl max-w-md w-full p-6 border border-[#e6ddd5] shadow-2xl">
+    <div class="relative bg-white rounded-3xl max-w-md w-full p-6 border border-[#e6ddd5] shadow-2xl max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between mb-4">
         <h3 class="text-lg font-semibold text-[#2c2523]">Modifier le produit</h3>
         <button type="button" onclick="closeEditProductModal()" class="w-8 h-8 rounded-xl bg-[#faf7f4] text-[#2c2523] font-bold">✕</button>
       </div>
       <form onsubmit="saveProductEdit(event)" class="space-y-3 text-sm">
         <input type="hidden" id="edit-prod-id" />
+        <input type="hidden" id="edit-prod-current-image" />
         <div>
-          <label class="block text-xs font-semibold text-[#5c514d] mb-1">Nom du produit</label>
+          <label class="block text-xs font-semibold text-[#5c514d] mb-1">Nom du produit *</label>
           <input type="text" id="edit-prod-name" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#faf7f4] border border-[#dfd3c7]" />
         </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-[#5c514d] mb-1">Prix (DA) *</label>
+            <input type="number" id="edit-prod-price" required min="50" class="w-full px-3.5 py-2.5 rounded-xl bg-[#faf7f4] border border-[#dfd3c7]" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-[#5c514d] mb-1">Stock</label>
+            <input type="number" id="edit-prod-stock" min="0" class="w-full px-3.5 py-2.5 rounded-xl bg-[#faf7f4] border border-[#dfd3c7]" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-[#5c514d] mb-1">Catégorie</label>
+            <select id="edit-prod-category" class="w-full px-2.5 py-2.5 rounded-xl bg-[#faf7f4] border border-[#dfd3c7]">
+              <option value="cheveux">Cheveux</option>
+              <option value="corps">Corps &amp; Bain</option>
+              <option value="soins">Soins</option>
+            </select>
+          </div>
+        </div>
         <div>
-          <label class="block text-xs font-semibold text-[#5c514d] mb-1">Prix (DA)</label>
-          <input type="number" id="edit-prod-price" required min="50" class="w-full px-3.5 py-2.5 rounded-xl bg-[#faf7f4] border border-[#dfd3c7]" />
+          <label class="block text-xs font-semibold text-[#5c514d] mb-1">Statut</label>
+          <select id="edit-prod-status" class="w-full px-3.5 py-2.5 rounded-xl bg-[#faf7f4] border border-[#dfd3c7]">
+            <option value="in_stock">En stock</option>
+            <option value="coming_soon">Bientôt disponible</option>
+          </select>
         </div>
         <div>
           <label class="block text-xs font-semibold text-[#5c514d] mb-1">Description</label>
           <textarea id="edit-prod-desc" rows="3" class="w-full px-3.5 py-2.5 rounded-xl bg-[#faf7f4] border border-[#dfd3c7]"></textarea>
         </div>
-        <button type="submit" class="w-full py-3 rounded-xl bg-[#b97a63] hover:bg-[#a36650] text-white font-semibold transition">
-          Enregistrer les modifications
+        <div class="p-3 rounded-xl bg-[#faf7f4] border border-[#e6ddd5] space-y-2">
+          <label class="block text-xs font-semibold text-[#2c2523]">Changer la photo (Bucket <code>product-image</code>)</label>
+          <input type="file" id="edit-prod-image-file" accept="image/jpeg,image/png,image/webp" class="w-full text-xs text-[#665b56]" />
+          <input type="text" id="edit-prod-image-url" placeholder="Ou collez une URL d'image" class="w-full px-3 py-2 rounded-xl bg-white border border-[#dfd3c7] text-xs" />
+        </div>
+        <button type="submit" id="btn-save-edit-product" class="w-full py-3 rounded-xl bg-[#b97a63] hover:bg-[#a36650] text-white font-semibold transition">
+          Enregistrer sur Supabase
         </button>
       </form>
     </div>
@@ -512,6 +566,26 @@
 
   <script>
     // =========================================================
+    // 0. CONNEXION SUPABASE (PROJET, TABLE PRODUCTS & BUCKET)
+    // =========================================================
+    const SUPABASE_URL = "https://faiypeycrjrdtbxaumgx.supabase.co";
+    // Clé publique Supabase intégrée :
+    const SUPABASE_ANON_KEY = "sb_publishable_vPB1Ze2pfJyEvmyJPbT7QQ_LkUH9mgr";
+    const SUPABASE_BUCKET = "product-image";
+    const SUPABASE_TABLE = "products";
+
+    const STORAGE_KEYS = {
+      cart: "orneda_beauty_cart_v1",
+      orders: "orneda_beauty_orders_v1",
+      preorders: "orneda_beauty_preorders_v1"
+    };
+
+    let supabaseClient = null;
+    if (window.supabase && SUPABASE_ANON_KEY && !SUPABASE_ANON_KEY.includes("COLLE_TA_CLE")) {
+      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    }
+
+    // =========================================================
     // 1. CONFIGURATION DE LA BOUTIQUE & COORDONNÉES
     // =========================================================
     const STORE_CONTACT = {
@@ -521,17 +595,16 @@
       city: "Les Eucalyptus, Alger, Algérie"
     };
 
-    const ADMIN_ACCESS_KEY = "Orneda31/01/07";
-
     // =========================================================
-    // 2. CATALOGUE PRODUITS (AVEC TES PHOTOS & DESCRIPTIONS)
+    // 2. CATALOGUE PRODUITS DE SECOURS & ÉTAT LOCAL
     // =========================================================
-    let PRODUCTS = [
+    const FALLBACK_PRODUCTS = [
       {
         id: 1,
         name: "Gel Douche Dermomed — Aloé Vera & Grenade (1000 ml)",
         category: "corps",
         price: 950,
+        stock: 10,
         status: "in_stock",
         desc: "Gel de bain hydratant sans parabène, parfum frais d'aloé vera et grenade. Format familial 1000 ml avec pompe.",
         image: "images/dermomed-aloe-grenade.jpg"
@@ -541,6 +614,7 @@
         name: "Shampooing Familial Niall Cosmétique — Huile de Ricin (1000 ml)",
         category: "cheveux",
         price: 850,
+        stock: 10,
         status: "in_stock",
         desc: "Shampooing fortifiant à l'huile de ricin pour tous types de cheveux. Nourrit, apporte brillance et souplesse.",
         image: "images/niall-ricin.jpg"
@@ -550,6 +624,7 @@
         name: "Shampooing Familial Cadence 3 en 1 — Kératine & Grenade",
         category: "cheveux",
         price: 800,
+        stock: 10,
         status: "in_stock",
         desc: "Formule 3 en 1 enrichie à la kératine et parfum de grenade, sans parabène. Hydrate et adoucit les cheveux secs ou ternes.",
         image: "images/cadence-3en1.jpg"
@@ -559,34 +634,36 @@
         name: "Baume Capillaire Réparateur Hawai",
         category: "cheveux",
         price: 750,
+        stock: 0,
         status: "coming_soon",
         desc: "Soin démêlant et nourrissant pour cheveux secs et abîmés. Bientôt disponible en stock.",
         image: ""
       }
     ];
 
-    let ADMIN_ORDERS = [
-      {
-        ref: "ORD-1024",
-        client: "Amel Khelifi",
-        phone: "0550 12 34 56",
-        wilaya: "16 - Alger",
-        address: "Bab Ezzouar (Domicile)",
-        items: "1x Gel Douche Dermomed, 1x Shampooing Niall Ricin",
-        shipping: 400,
-        total: 2200,
-        status: "Nouvelle"
+    function loadSavedArray(key, fallback = []) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return [...fallback];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [...fallback];
+      } catch (e) {
+        return [...fallback];
       }
-    ];
+    }
 
-    let ADMIN_PREORDERS = [
-      {
-        productName: "Baume Capillaire Réparateur Hawai",
-        client: "Sara Mansouri",
-        phone: "0661 98 76 54",
-        wilaya: "31 - Oran"
-      }
-    ];
+    function saveLocalState() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(cart));
+        localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(ADMIN_ORDERS));
+        localStorage.setItem(STORAGE_KEYS.preorders, JSON.stringify(ADMIN_PREORDERS));
+      } catch (e) {}
+    }
+
+    let PRODUCTS = [...FALLBACK_PRODUCTS];
+    let ADMIN_ORDERS = loadSavedArray(STORAGE_KEYS.orders, []);
+    let ADMIN_PREORDERS = loadSavedArray(STORAGE_KEYS.preorders, []);
+    let cart = loadSavedArray(STORAGE_KEYS.cart, []);
 
     // =========================================================
     // 3. TRADUCTIONS MULTILINGUES (FR / EN / AR)
@@ -751,13 +828,102 @@
     };
 
     // =========================================================
-    // 4. ÉTAT DE L'APPLICATION
+    // 4. ÉTAT DE L'APPLICATION & CONNEXION SUPABASE
     // =========================================================
     let currentLang = "fr";
     let currentCategory = "all";
-    let cart = [];
     let isAdminAuthenticated = false;
+    let currentAdminUser = null;
     let uploadedImageDataUrl = "";
+
+    async function fetchProductsFromSupabase() {
+      const grid = document.getElementById("product-grid");
+      if (!supabaseClient) {
+        PRODUCTS = [...FALLBACK_PRODUCTS];
+        renderCatalog();
+        if (isAdminAuthenticated) {
+          const banner = document.getElementById("supabase-status-banner");
+          if (banner) {
+            banner.className = "mb-6 p-4 rounded-2xl bg-[#fdf1e2] border border-[#f2d6b3] text-xs sm:text-sm text-[#9a5b13]";
+            banner.innerHTML = "<strong>Action requise :</strong> colle ta clé publique <code>SUPABASE_ANON_KEY</code> dans <code>index.html</code> pour charger et enregistrer tes produits sur Supabase.";
+          }
+          renderAdminPanel();
+        }
+        return;
+      }
+
+      try {
+        const { data, error } = await supabaseClient
+          .from(SUPABASE_TABLE)
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (error) throw error;
+
+        PRODUCTS = (data || []).map((row) => ({
+          id: row.id,
+          name: row.name || "Produit sans nom",
+          category: row.category || "soins",
+          price: Number(row.price || 0),
+          stock: row.stock !== null && row.stock !== undefined ? Number(row.stock) : 10,
+          status: row.status || "in_stock",
+          desc: row.description || "",
+          image: row.image_url || ""
+        }));
+
+        renderCatalog();
+        if (isAdminAuthenticated) renderAdminPanel();
+      } catch (err) {
+        console.error("Erreur lecture Supabase:", err);
+        if (grid) {
+          grid.innerHTML = `<div class="col-span-full text-center py-10 text-sm text-red-600">Erreur de chargement des produits Supabase : ${err.message}</div>`;
+        }
+      }
+    }
+
+    async function uploadImageToSupabaseBucket(file) {
+      if (!supabaseClient) {
+        throw new Error("Clé SUPABASE_ANON_KEY manquante dans index.html.");
+      }
+      const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+      if (!allowedTypes.includes(file.type)) {
+        throw new Error("Format invalide. Utilisez uniquement JPEG, PNG ou WebP.");
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        throw new Error("L'image dépasse la limite de 5 Mo.");
+      }
+
+      const ext = file.name.split(".").pop().toLowerCase();
+      const safeBase = file.name
+        .replace(/\.[^/.]+$/, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "") || "produit";
+      const filePath = `${Date.now()}-${safeBase}.${ext}`;
+
+      const { error: uploadError } = await supabaseClient.storage
+        .from(SUPABASE_BUCKET)
+        .upload(filePath, file, {
+          cacheControl: "3600",
+          upsert: false
+        });
+
+      if (uploadError) throw uploadError;
+
+      const { data: publicData } = supabaseClient.storage
+        .from(SUPABASE_BUCKET)
+        .getPublicUrl(filePath);
+
+      return publicData.publicUrl;
+    }
+
+    function extractStoragePathFromPublicUrl(url) {
+      if (!url) return null;
+      const marker = `/storage/v1/object/public/${SUPABASE_BUCKET}/`;
+      const idx = url.indexOf(marker);
+      if (idx === -1) return null;
+      return decodeURIComponent(url.substring(idx + marker.length));
+    }
 
     // =========================================================
     // 5. UTILITAIRES (TOAST, CONTACT, COPIE, PARTAGE)
@@ -770,7 +936,7 @@
       clearTimeout(window.__toastTimer);
       window.__toastTimer = setTimeout(() => {
         toast.classList.add("hidden");
-      }, 3200);
+      }, 3600);
     }
 
     function applyStoreContact() {
@@ -786,7 +952,7 @@
       if (mainWaLink) mainWaLink.href = waHref;
     }
 
-    function fallbackCopyText(text) {
+    function fallbackCopyText(text, successMsg = "Copié dans le presse-papiers !") {
       const temp = document.createElement("textarea");
       temp.value = text;
       temp.style.position = "fixed";
@@ -795,7 +961,7 @@
       temp.select();
       try {
         document.execCommand("copy");
-        showToast("Lien copié dans le presse-papiers !");
+        showToast(successMsg);
       } catch (err) {
         showToast("Impossible de copier automatiquement.");
       }
@@ -805,9 +971,9 @@
     function shareLink(url, title) {
       const cleanUrl = url.split("#")[0];
       if (navigator.share) {
-        navigator.share({ title, url: cleanUrl }).catch(() => fallbackCopyText(cleanUrl));
+        navigator.share({ title, url: cleanUrl }).catch(() => fallbackCopyText(cleanUrl, "Lien copié !"));
       } else {
-        fallbackCopyText(cleanUrl);
+        fallbackCopyText(cleanUrl, "Lien copié !");
       }
     }
 
@@ -833,7 +999,7 @@
 
     function copyClientShareMessage() {
       const textarea = document.getElementById("client-share-message");
-      if (textarea) fallbackCopyText(textarea.value);
+      if (textarea) fallbackCopyText(textarea.value, "Message client copié !");
     }
 
     // =========================================================
@@ -906,12 +1072,13 @@
       });
 
       if (filtered.length === 0) {
-        grid.innerHTML = `<div class="col-span-full text-center py-12 text-sm text-[#786d68]">Aucun produit ne correspond à votre recherche.</div>`;
+        grid.innerHTML = `<div class="col-span-full text-center py-12 text-sm text-[#786d68]">Aucun produit disponible dans cette catégorie pour le moment.</div>`;
         return;
       }
 
       grid.innerHTML = filtered.map((product) => {
         const inStock = product.status === "in_stock";
+        const safeId = String(product.id).replace(/'/g, "\\'");
         const badgeClass = inStock
           ? "bg-[#e7f3ea] text-[#2e6f40]"
           : "bg-[#fdf1e2] text-[#9a5b13]";
@@ -926,10 +1093,10 @@
           : getProductFallbackSvg(product.name);
 
         const actionBtn = inStock
-          ? `<button type="button" onclick="addToCart(${product.id})" class="w-full py-2.5 px-4 rounded-xl bg-[#b97a63] hover:bg-[#a36650] text-white text-xs sm:text-sm font-semibold transition shadow-xs">
+          ? `<button type="button" onclick="addToCart('${safeId}')" class="w-full py-2.5 px-4 rounded-xl bg-[#b97a63] hover:bg-[#a36650] text-white text-xs sm:text-sm font-semibold transition shadow-xs">
                ${dict.btn_add_cart}
              </button>`
-          : `<button type="button" onclick="openPreorderModal(${product.id})" class="w-full py-2.5 px-4 rounded-xl bg-[#2c2523] hover:bg-[#443936] text-white text-xs sm:text-sm font-semibold transition">
+          : `<button type="button" onclick="openPreorderModal('${safeId}')" class="w-full py-2.5 px-4 rounded-xl bg-[#2c2523] hover:bg-[#443936] text-white text-xs sm:text-sm font-semibold transition">
                ${dict.btn_preorder}
              </button>`;
 
@@ -962,7 +1129,7 @@
     }
 
     // =========================================================
-    // 8. PANIER & CALCUL DES FRAIS DE LIVRAISON
+    // 8. PANIER & COMMANDE COD + ENVOI WHATSAPP DIRECT
     // =========================================================
     function toggleCart(open) {
       const drawer = document.getElementById("cart-drawer");
@@ -976,26 +1143,28 @@
     }
 
     function addToCart(productId) {
-      const product = PRODUCTS.find((p) => p.id === productId);
+      const product = PRODUCTS.find((p) => String(p.id) === String(productId));
       if (!product || product.status !== "in_stock") return;
 
-      const existing = cart.find((item) => item.id === productId);
+      const existing = cart.find((item) => String(item.id) === String(productId));
       if (existing) {
         existing.qty += 1;
       } else {
         cart.push({ id: product.id, name: product.name, price: product.price, qty: 1 });
       }
+      saveLocalState();
       updateCartBadge();
       showToast(`Ajouté au panier : ${product.name}`);
     }
 
     function changeCartQty(productId, delta) {
-      const item = cart.find((i) => i.id === productId);
+      const item = cart.find((i) => String(i.id) === String(productId));
       if (!item) return;
       item.qty += delta;
       if (item.qty <= 0) {
-        cart = cart.filter((i) => i.id !== productId);
+        cart = cart.filter((i) => String(i.id) !== String(productId));
       }
+      saveLocalState();
       updateCartBadge();
       renderCart();
     }
@@ -1013,10 +1182,9 @@
       if (!wilayaSelect || !modeSelect) return 400;
       const selectedOption = wilayaSelect.options[wilayaSelect.selectedIndex];
       const mode = modeSelect.value;
-      const fee = mode === "desk"
+      return mode === "desk"
         ? Number(selectedOption.getAttribute("data-desk") || 300)
         : Number(selectedOption.getAttribute("data-home") || 500);
-      return fee;
     }
 
     function updateCartTotals() {
@@ -1040,19 +1208,22 @@
       if (cart.length === 0) {
         container.innerHTML = `<p class="text-sm text-[#786d68] text-center py-6 bg-[#faf7f4] rounded-2xl border border-[#e6ddd5]">${dict.cart_empty}</p>`;
       } else {
-        container.innerHTML = cart.map((item) => `
+        container.innerHTML = cart.map((item) => {
+          const safeId = String(item.id).replace(/'/g, "\\'");
+          return `
           <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#faf7f4] border border-[#e6ddd5]">
             <div class="min-w-0">
               <p class="text-xs sm:text-sm font-semibold text-[#2c2523] truncate">${item.name}</p>
               <p class="text-xs text-[#9c604b] font-semibold mt-0.5">${item.price} DA</p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              <button type="button" onclick="changeCartQty(${item.id}, -1)" class="w-7 h-7 rounded-lg bg-white border border-[#dfd3c7] font-bold text-xs">-</button>
+              <button type="button" onclick="changeCartQty('${safeId}', -1)" class="w-7 h-7 rounded-lg bg-white border border-[#dfd3c7] font-bold text-xs">-</button>
               <span class="text-xs font-bold w-4 text-center">${item.qty}</span>
-              <button type="button" onclick="changeCartQty(${item.id}, 1)" class="w-7 h-7 rounded-lg bg-white border border-[#dfd3c7] font-bold text-xs">+</button>
+              <button type="button" onclick="changeCartQty('${safeId}', 1)" class="w-7 h-7 rounded-lg bg-white border border-[#dfd3c7] font-bold text-xs">+</button>
             </div>
           </div>
-        `).join("");
+        `;
+        }).join("");
       }
       updateCartTotals();
     }
@@ -1089,17 +1260,21 @@
       });
 
       cart = [];
+      saveLocalState();
       updateCartBadge();
       event.target.reset();
       toggleCart(false);
-      showToast(`Commande ${ref} confirmée ! Nous vous appellerons sous 24h.`);
+
+      const waMessage = `Nouvelle commande Orneda Beauty (${ref}) :\n• Client : ${client}\n• Tél : ${phone}\n• Wilaya : ${wilaya} (${mode})\n• Adresse : ${address}\n• Articles : ${itemsSummary}\n• Livraison : ${shipping} DA\n• Total COD : ${total} DA`;
+      window.open(`https://wa.me/${STORE_CONTACT.whatsappNumber}?text=${encodeURIComponent(waMessage)}`, "_blank", "noopener,noreferrer");
+      showToast(`Commande ${ref} enregistrée ! Confirmation WhatsApp ouverte.`);
     }
 
     // =========================================================
     // 9. PRÉCOMMANDES
     // =========================================================
     function openPreorderModal(productId) {
-      const product = PRODUCTS.find((p) => p.id === productId);
+      const product = PRODUCTS.find((p) => String(p.id) === String(productId));
       if (!product) return;
       document.getElementById("preorder-product-id").value = product.id;
       document.getElementById("preorder-product-title").textContent = product.name;
@@ -1112,8 +1287,8 @@
 
     function submitPreorder(event) {
       event.preventDefault();
-      const prodId = Number(document.getElementById("preorder-product-id").value);
-      const product = PRODUCTS.find((p) => p.id === prodId);
+      const prodId = document.getElementById("preorder-product-id").value;
+      const product = PRODUCTS.find((p) => String(p.id) === String(prodId));
       const client = document.getElementById("pre-name").value.trim();
       const phone = document.getElementById("pre-phone").value.trim();
       const wilaya = document.getElementById("pre-wilaya").value.trim() || "Non précisée";
@@ -1125,14 +1300,24 @@
         wilaya
       });
 
+      saveLocalState();
       event.target.reset();
       closePreorderModal();
       showToast("Précommande enregistrée ! Nous vous contacterons dès l'arrivée.");
     }
 
     // =========================================================
-    // 10. ESPACE ADMIN (AUTHENTIFICATION, PRODUITS, COMMANDES)
+    // 10. ESPACE ADMIN SUPABASE (AUTHENTIFICATION, PRODUITS, PHOTOS)
     // =========================================================
+    async function checkExistingAdminSession() {
+      if (!supabaseClient) return;
+      const { data } = await supabaseClient.auth.getSession();
+      if (data?.session?.user) {
+        currentAdminUser = data.session.user;
+        isAdminAuthenticated = true;
+      }
+    }
+
     function handleAdminNavClick() {
       if (isAdminAuthenticated) {
         switchMainView("admin");
@@ -1147,20 +1332,47 @@
       document.getElementById("admin-login-modal").classList.add("hidden");
     }
 
-    function submitAdminLogin(event) {
+    async function submitAdminLogin(event) {
       event.preventDefault();
-      const pwd = document.getElementById("admin-password-input").value;
-      if (pwd === ADMIN_ACCESS_KEY) {
-        isAdminAuthenticated = true;
-        closeAdminLoginModal();
-        switchMainView("admin");
-        showToast("Bienvenue dans votre espace Admin, Orneda !");
-      } else {
-        document.getElementById("admin-login-error").classList.remove("hidden");
+      const errEl = document.getElementById("admin-login-error");
+      const btn = document.getElementById("btn-admin-login-submit");
+
+      if (!supabaseClient) {
+        errEl.textContent = "Ajoutez d'abord votre clé SUPABASE_ANON_KEY dans index.html.";
+        errEl.classList.remove("hidden");
+        return;
       }
+
+      const email = document.getElementById("admin-email-input").value.trim();
+      const password = document.getElementById("admin-password-input").value;
+
+      btn.disabled = true;
+      btn.textContent = "Connexion...";
+      errEl.classList.add("hidden");
+
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+
+      btn.disabled = false;
+      btn.textContent = "Se connecter à Supabase";
+
+      if (error) {
+        errEl.textContent = "E-mail ou mot de passe incorrect.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      currentAdminUser = data.user;
+      isAdminAuthenticated = true;
+      closeAdminLoginModal();
+      switchMainView("admin");
+      showToast("Bienvenue dans votre espace Admin Supabase, Orneda !");
     }
 
-    function logoutAdmin() {
+    async function logoutAdmin() {
+      if (supabaseClient) {
+        await supabaseClient.auth.signOut();
+      }
+      currentAdminUser = null;
       isAdminAuthenticated = false;
       switchMainView("store");
       showToast("Espace Admin verrouillé.");
@@ -1172,6 +1384,8 @@
       if (view === "admin" && isAdminAuthenticated) {
         if (storeView) storeView.classList.add("hidden");
         if (adminView) adminView.classList.remove("hidden");
+        const emailEl = document.getElementById("admin-user-email");
+        if (emailEl && currentAdminUser) emailEl.textContent = currentAdminUser.email || "";
         renderAdminPanel();
       } else {
         if (adminView) adminView.classList.add("hidden");
@@ -1183,7 +1397,6 @@
       }
     }
 
-    // Garantit que la boutique reste toujours visible au chargement, au retour d'onglet ou au clic sur un lien
     function ensureStoreViewVisible() {
       const adminView = document.getElementById("admin-view");
       const storeView = document.getElementById("store-view");
@@ -1209,59 +1422,95 @@
       reader.readAsDataURL(file);
     }
 
-    function handleAdminAddProduct(event) {
+    async function handleAdminAddProduct(event) {
       event.preventDefault();
+      if (!supabaseClient || !isAdminAuthenticated) {
+        showToast("Connectez-vous à Supabase Admin pour ajouter un produit.");
+        return;
+      }
+
+      const btn = document.getElementById("btn-submit-new-product");
       const name = document.getElementById("new-prod-name").value.trim();
       const price = Number(document.getElementById("new-prod-price").value);
+      const stock = Number(document.getElementById("new-prod-stock").value);
       const category = document.getElementById("new-prod-category").value;
       const status = document.getElementById("new-prod-status").value;
-      const desc = document.getElementById("new-prod-desc").value.trim();
+      const description = document.getElementById("new-prod-desc").value.trim();
+      const fileInput = document.getElementById("new-prod-image-file");
       const urlInput = document.getElementById("new-prod-image-url").value.trim();
 
-      const image = uploadedImageDataUrl || urlInput || "";
-      const newId = PRODUCTS.length ? Math.max(...PRODUCTS.map((p) => p.id)) + 1 : 1;
+      btn.disabled = true;
+      btn.textContent = "Envoi vers Supabase...";
 
-      PRODUCTS.unshift({ id: newId, name, category, price, status, desc, image });
-      uploadedImageDataUrl = "";
-      const previewEl = document.getElementById("admin-image-preview");
-      if (previewEl) previewEl.classList.add("hidden");
-      event.target.reset();
+      try {
+        let image_url = urlInput || "";
+        if (fileInput.files && fileInput.files[0]) {
+          image_url = await uploadImageToSupabaseBucket(fileInput.files[0]);
+        }
 
-      renderAdminPanel();
-      renderCatalog();
-      showToast(`Produit « ${name} » ajouté !`);
+        const { error } = await supabaseClient
+          .from(SUPABASE_TABLE)
+          .insert([{ name, price, description, image_url, category, stock, status }]);
+
+        if (error) throw error;
+
+        uploadedImageDataUrl = "";
+        const previewEl = document.getElementById("admin-image-preview");
+        if (previewEl) previewEl.classList.add("hidden");
+        event.target.reset();
+
+        await fetchProductsFromSupabase();
+        showToast(`Produit « ${name} » ajouté sur Supabase !`);
+      } catch (err) {
+        console.error(err);
+        showToast("Erreur Supabase : " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Ajouter au catalogue Supabase";
+      }
     }
 
     function renderAdminPanel() {
       const prodListEl = document.getElementById("admin-products-list");
       const ordersListEl = document.getElementById("admin-orders-list");
       const preordersListEl = document.getElementById("admin-preorders-list");
+      const countEl = document.getElementById("admin-prod-count");
+
+      if (countEl) countEl.textContent = `${PRODUCTS.length} produit(s)`;
 
       if (prodListEl) {
-        prodListEl.innerHTML = PRODUCTS.map((p) => `
+        prodListEl.innerHTML = PRODUCTS.length === 0
+          ? `<p class="text-sm text-[#786d68]">Aucun produit dans Supabase pour le moment.</p>`
+          : PRODUCTS.map((p) => {
+              const safeId = String(p.id).replace(/'/g, "\\'");
+              return `
           <div class="p-3.5 rounded-2xl border border-[#e6ddd5] bg-[#faf7f4] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm">
-            <div class="min-w-0">
-              <p class="font-semibold text-[#2c2523]">${p.name} — <span class="text-[#9c604b]">${p.price} DA</span></p>
-              <p class="text-xs text-[#786d68] mt-0.5 line-clamp-2">${p.desc || "Aucune description."}</p>
+            <div class="flex items-center gap-3 min-w-0">
+              ${p.image ? `<img src="${p.image}" alt="${p.name}" class="w-12 h-12 rounded-xl object-cover border border-[#e6ddd5] shrink-0" />` : ""}
+              <div class="min-w-0">
+                <p class="font-semibold text-[#2c2523]">${p.name} — <span class="text-[#9c604b]">${p.price} DA</span></p>
+                <p class="text-xs text-[#786d68] mt-0.5 line-clamp-2">Stock : ${p.stock ?? 10} • ${p.desc || "Aucune description."}</p>
+              </div>
             </div>
             <div class="flex items-center gap-2 shrink-0 flex-wrap">
-              <button type="button" onclick="openEditProductModal(${p.id})" class="px-2.5 py-1.5 rounded-lg bg-white border border-[#dfd3c7] hover:bg-[#efe7df] text-xs font-semibold">
+              <button type="button" onclick="openEditProductModal('${safeId}')" class="px-2.5 py-1.5 rounded-lg bg-white border border-[#dfd3c7] hover:bg-[#efe7df] text-xs font-semibold">
                 Modifier description
               </button>
-              <button type="button" onclick="toggleAdminProductStatus(${p.id})" class="px-2.5 py-1.5 rounded-lg bg-white border border-[#dfd3c7] text-xs font-semibold">
+              <button type="button" onclick="toggleAdminProductStatus('${safeId}')" class="px-2.5 py-1.5 rounded-lg bg-white border border-[#dfd3c7] text-xs font-semibold">
                 ${p.status === "in_stock" ? "Passer Bientôt" : "Passer En stock"}
               </button>
-              <button type="button" onclick="deleteAdminProduct(${p.id})" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold">
+              <button type="button" onclick="deleteAdminProduct('${safeId}')" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold">
                 Supprimer
               </button>
             </div>
           </div>
-        `).join("");
+        `;
+            }).join("");
       }
 
       if (ordersListEl) {
         ordersListEl.innerHTML = ADMIN_ORDERS.length === 0
-          ? `<p class="text-sm text-[#786d68]">Aucune commande pour le moment.</p>`
+          ? `<p class="text-sm text-[#786d68]">Aucune commande enregistrée sur cet appareil.</p>`
           : ADMIN_ORDERS.map((o, idx) => {
               const isDelivered = o.status === "Livrée";
               return `
@@ -1304,12 +1553,18 @@
     }
 
     function openEditProductModal(productId) {
-      const product = PRODUCTS.find((p) => p.id === productId);
+      const product = PRODUCTS.find((p) => String(p.id) === String(productId));
       if (!product) return;
       document.getElementById("edit-prod-id").value = product.id;
+      document.getElementById("edit-prod-current-image").value = product.image || "";
       document.getElementById("edit-prod-name").value = product.name;
       document.getElementById("edit-prod-price").value = product.price;
+      document.getElementById("edit-prod-stock").value = product.stock ?? 10;
+      document.getElementById("edit-prod-category").value = product.category || "soins";
+      document.getElementById("edit-prod-status").value = product.status || "in_stock";
       document.getElementById("edit-prod-desc").value = product.desc || "";
+      document.getElementById("edit-prod-image-file").value = "";
+      document.getElementById("edit-prod-image-url").value = "";
       document.getElementById("edit-product-modal").classList.remove("hidden");
     }
 
@@ -1317,53 +1572,118 @@
       document.getElementById("edit-product-modal").classList.add("hidden");
     }
 
-    function saveProductEdit(event) {
+    async function saveProductEdit(event) {
       event.preventDefault();
-      const id = Number(document.getElementById("edit-prod-id").value);
-      const product = PRODUCTS.find((p) => p.id === id);
-      if (!product) return;
-      product.name = document.getElementById("edit-prod-name").value.trim();
-      product.price = Number(document.getElementById("edit-prod-price").value);
-      product.desc = document.getElementById("edit-prod-desc").value.trim();
-      closeEditProductModal();
-      renderAdminPanel();
-      renderCatalog();
-      showToast("Produit et description mis à jour !");
+      if (!supabaseClient || !isAdminAuthenticated) return;
+
+      const btn = document.getElementById("btn-save-edit-product");
+      const id = document.getElementById("edit-prod-id").value;
+      const currentImage = document.getElementById("edit-prod-current-image").value;
+      const name = document.getElementById("edit-prod-name").value.trim();
+      const price = Number(document.getElementById("edit-prod-price").value);
+      const stock = Number(document.getElementById("edit-prod-stock").value);
+      const category = document.getElementById("edit-prod-category").value;
+      const status = document.getElementById("edit-prod-status").value;
+      const description = document.getElementById("edit-prod-desc").value.trim();
+      const fileInput = document.getElementById("edit-prod-image-file");
+      const newUrlInput = document.getElementById("edit-prod-image-url").value.trim();
+
+      btn.disabled = true;
+      btn.textContent = "Enregistrement...";
+
+      try {
+        let image_url = newUrlInput || currentImage;
+        if (fileInput.files && fileInput.files[0]) {
+          image_url = await uploadImageToSupabaseBucket(fileInput.files[0]);
+          const oldPath = extractStoragePathFromPublicUrl(currentImage);
+          if (oldPath) {
+            await supabaseClient.storage.from(SUPABASE_BUCKET).remove([oldPath]);
+          }
+        }
+
+        const { error } = await supabaseClient
+          .from(SUPABASE_TABLE)
+          .update({ name, price, stock, category, status, description, image_url })
+          .eq("id", id);
+
+        if (error) throw error;
+
+        closeEditProductModal();
+        await fetchProductsFromSupabase();
+        showToast("Produit mis à jour sur Supabase !");
+      } catch (err) {
+        console.error(err);
+        showToast("Erreur mise à jour : " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Enregistrer sur Supabase";
+      }
     }
 
-    function toggleAdminProductStatus(productId) {
-      const product = PRODUCTS.find((p) => p.id === productId);
+    async function toggleAdminProductStatus(productId) {
+      if (!supabaseClient || !isAdminAuthenticated) return;
+      const product = PRODUCTS.find((p) => String(p.id) === String(productId));
       if (!product) return;
-      product.status = product.status === "in_stock" ? "coming_soon" : "in_stock";
-      renderAdminPanel();
-      renderCatalog();
+      const newStatus = product.status === "in_stock" ? "coming_soon" : "in_stock";
+
+      const { error } = await supabaseClient
+        .from(SUPABASE_TABLE)
+        .update({ status: newStatus })
+        .eq("id", productId);
+
+      if (error) {
+        showToast("Erreur statut : " + error.message);
+        return;
+      }
+      await fetchProductsFromSupabase();
     }
 
-    function deleteAdminProduct(productId) {
-      PRODUCTS = PRODUCTS.filter((p) => p.id !== productId);
-      renderAdminPanel();
-      renderCatalog();
-      showToast("Produit supprimé.");
+    async function deleteAdminProduct(productId) {
+      if (!supabaseClient || !isAdminAuthenticated) return;
+      const product = PRODUCTS.find((p) => String(p.id) === String(productId));
+
+      try {
+        if (product?.image) {
+          const storagePath = extractStoragePathFromPublicUrl(product.image);
+          if (storagePath) {
+            await supabaseClient.storage.from(SUPABASE_BUCKET).remove([storagePath]);
+          }
+        }
+
+        const { error } = await supabaseClient
+          .from(SUPABASE_TABLE)
+          .delete()
+          .eq("id", productId);
+
+        if (error) throw error;
+
+        await fetchProductsFromSupabase();
+        showToast("Produit et photo supprimés de Supabase.");
+      } catch (err) {
+        console.error(err);
+        showToast("Erreur suppression : " + err.message);
+      }
     }
 
     function toggleOrderDelivered(orderIndex) {
       const order = ADMIN_ORDERS[orderIndex];
       if (!order) return;
       order.status = order.status === "Livrée" ? "Nouvelle" : "Livrée";
+      saveLocalState();
       renderAdminPanel();
       showToast(`Commande ${order.ref} : ${order.status}`);
     }
 
     function deleteAdminOrder(orderIndex) {
       const removed = ADMIN_ORDERS.splice(orderIndex, 1);
+      saveLocalState();
       renderAdminPanel();
-      if (removed.length) {
-        showToast(`Commande ${removed[0].ref} supprimée.`);
-      }
+      if (removed.length) showToast(`Commande ${removed[0].ref} supprimée.`);
     }
 
     function deletePreorder(index) {
       ADMIN_PREORDERS.splice(index, 1);
+      saveLocalState();
       renderAdminPanel();
       showToast("Précommande supprimée.");
     }
@@ -1371,11 +1691,13 @@
     // =========================================================
     // 11. INITIALISATION AU CHARGEMENT
     // =========================================================
-    window.addEventListener("DOMContentLoaded", () => {
+    window.addEventListener("DOMContentLoaded", async () => {
       applyStoreContact();
       setCategoryFilter("all");
       setLanguage("fr");
       updateCartBadge();
+      await checkExistingAdminSession();
+      await fetchProductsFromSupabase();
       ensureStoreViewVisible();
     });
 
